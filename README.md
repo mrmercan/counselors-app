@@ -22,6 +22,12 @@ Fan out prompts to multiple AI agents in parallel and compare their outputs side
 
 ## Installation
 
+### Download
+
+[**Download Counselors-v1.0.0.dmg**](https://github.com/mrmercan/counselors-app/releases/latest/download/Counselors-v1.0.0.dmg)
+
+Open the DMG and drag **Counselors** to your Applications folder.
+
 ### From Source
 
 ```bash
