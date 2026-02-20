@@ -21,8 +21,9 @@ echo "Creating DMG..."
 rm -rf "$STAGING_DIR"
 mkdir -p "$STAGING_DIR"
 
-# Copy app to staging
+# Copy app to staging and strip quarantine attributes
 cp -R "$APP_DIR" "$STAGING_DIR/"
+xattr -cr "$STAGING_DIR/$APP_DIR"
 
 # Create Applications symlink
 ln -s /Applications "$STAGING_DIR/Applications"
