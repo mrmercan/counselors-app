@@ -79,7 +79,7 @@ struct RunView: View {
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(ThemeColors.border(for: colorScheme), lineWidth: 1)
+                    .stroke(ThemeColors.border(for: colorScheme), lineWidth: 0.5)
             )
         }
     }
@@ -94,24 +94,17 @@ struct RunView: View {
             }
             .font(.headline)
 
-            ZStack(alignment: .topLeading) {
-                if viewModel.configuration.prompt.isEmpty {
-                    Text("Describe your task for the AI agents...")
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 10)
-                }
-                TextEditor(text: $viewModel.configuration.prompt)
-                    .font(.body)
-                    .scrollContentBackground(.hidden)
-                    .padding(4)
-            }
+            PromptEditor(
+                text: $viewModel.configuration.prompt,
+                placeholder: "Describe your task for the AI agents...",
+                cursorColor: colorScheme == .dark ? NSColor(.stone) : NSColor(.anthracite)
+            )
             .frame(minHeight: 120, maxHeight: 250)
             .background(ThemeColors.surfaceElevated(for: colorScheme))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(ThemeColors.border(for: colorScheme), lineWidth: 1)
+                    .stroke(ThemeColors.border(for: colorScheme), lineWidth: 0.5)
             )
 
             HStack {
@@ -146,12 +139,56 @@ struct RunView: View {
 
     private var agentSelectionSection: some View {
         VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                LucideIcon.cpu(size: 16)
+                Text("Select Agents")
+            }
+            .font(.headline)
+
+            // Group chips
+            if !viewModel.availableGroups.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        LucideIcon.group(size: 14)
+                        Text("Quick Groups")
+                            .font(.subheadline)
+                            .fontWeight(.medium)
+                    }
+                    .foregroundStyle(.secondary)
+
+                    HStack(spacing: 0) {
+                        FlowLayout(spacing: 6) {
+                            ForEach(viewModel.availableGroups) { group in
+                                GroupChip(
+                                    group: group,
+                                    isSelected: viewModel.activeGroupID == group.id
+                                ) {
+                                    viewModel.selectGroup(group)
+                                }
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(8)
+                    .background(ThemeColors.surfaceElevated(for: colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(ThemeColors.border(for: colorScheme), lineWidth: 0.5)
+                    )
+                }
+            }
+
+            // Agents header
             HStack {
                 HStack(spacing: 6) {
-                    LucideIcon.cpu(size: 16)
-                    Text("Select Agents")
+                    LucideIcon.cpu(size: 14)
+                    Text("Agents")
+                        .font(.subheadline)
+                        .fontWeight(.medium)
                 }
-                .font(.headline)
+                .foregroundStyle(.secondary)
+
                 Spacer()
 
                 Text("\(viewModel.configuration.selectedToolIDs.count) selected")
@@ -171,77 +208,77 @@ struct RunView: View {
                     .foregroundStyle(.tint)
             }
 
-            // Group chips
-            if !viewModel.availableGroups.isEmpty {
-                FlowLayout(spacing: 6) {
-                    ForEach(viewModel.availableGroups) { group in
-                        GroupChip(
-                            group: group,
-                            isSelected: viewModel.activeGroupID == group.id
-                        ) {
-                            viewModel.selectGroup(group)
-                        }
-                    }
-                }
-            }
-
             // Grouped by adapter
             let grouped = Dictionary(grouping: viewModel.availableTools, by: \.adapter)
             let adapters = ["claude", "codex", "gemini", "amp", "custom"].filter { grouped[$0] != nil }
             let hasActiveGroup = viewModel.activeGroupID != nil
 
-            ForEach(adapters, id: \.self) { adapter in
-                let tools = grouped[adapter] ?? []
-                let isCollapsed = collapsedAdapters.contains(adapter)
-                let selectedCount = tools.filter { viewModel.configuration.selectedToolIDs.contains($0.id) }.count
+            VStack(spacing: 0) {
+                ForEach(Array(adapters.enumerated()), id: \.element) { index, adapter in
+                    let tools = grouped[adapter] ?? []
+                    let isCollapsed = collapsedAdapters.contains(adapter)
+                    let selectedCount = tools.filter { viewModel.configuration.selectedToolIDs.contains($0.id) }.count
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            if isCollapsed {
-                                collapsedAdapters.remove(adapter)
-                            } else {
-                                collapsedAdapters.insert(adapter)
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            let chevron = isCollapsed ? LucideIcon.chevronRight(size: 11) : LucideIcon.chevronDown(size: 11)
-                            chevron
-                                .foregroundStyle(.tertiary)
-                            AdapterIcon(adapter: adapter, size: 16)
-                            Text(adapter.capitalized)
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.secondary)
-
-                            Text("\(selectedCount)/\(tools.count)")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-
-                            Spacer()
-                        }
-                        .contentShape(Rectangle())
+                    if index > 0 {
+                        Divider().padding(.leading, 12)
                     }
-                    .buttonStyle(.plain)
 
-                    if !isCollapsed {
-                        FlowLayout(spacing: 6) {
-                            ForEach(tools) { tool in
-                                let isInGroup = viewModel.configuration.selectedToolIDs.contains(tool.id)
-                                let isDisabled = hasActiveGroup && !isInGroup
-                                AgentChip(
-                                    tool: tool,
-                                    isSelected: isInGroup,
-                                    isDisabled: isDisabled
-                                ) {
-                                    viewModel.toggleTool(tool.id)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                if isCollapsed {
+                                    collapsedAdapters.remove(adapter)
+                                } else {
+                                    collapsedAdapters.insert(adapter)
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                let chevron = isCollapsed ? LucideIcon.chevronRight(size: 11) : LucideIcon.chevronDown(size: 11)
+                                chevron
+                                    .foregroundStyle(.tertiary)
+                                AdapterIcon(adapter: adapter, size: 16)
+                                Text(adapter.capitalized)
+                                    .font(.caption)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.secondary)
+
+                                Text("\(selectedCount)/\(tools.count)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if !isCollapsed {
+                            FlowLayout(spacing: 6) {
+                                ForEach(tools) { tool in
+                                    let isInGroup = viewModel.configuration.selectedToolIDs.contains(tool.id)
+                                    let isDisabled = hasActiveGroup && !isInGroup
+                                    AgentChip(
+                                        tool: tool,
+                                        isSelected: isInGroup,
+                                        isDisabled: isDisabled
+                                    ) {
+                                        viewModel.toggleTool(tool.id)
+                                    }
                                 }
                             }
                         }
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
                 }
             }
+            .background(ThemeColors.surfaceElevated(for: colorScheme))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(ThemeColors.border(for: colorScheme), lineWidth: 0.5)
+            )
         }
     }
 
@@ -550,7 +587,7 @@ struct AgentChip: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .stroke(
                         isSelected ? Color.clear : ThemeColors.border(for: colorScheme).opacity(isDisabled ? 0.3 : 1),
-                        lineWidth: 1
+                        lineWidth: 0.5
                     )
             )
             .opacity(isDisabled ? 0.5 : 1)
@@ -591,7 +628,7 @@ struct GroupChip: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .stroke(
                         isSelected ? Color.clear : ThemeColors.border(for: colorScheme),
-                        lineWidth: 1
+                        lineWidth: 0.5
                     )
             )
         }

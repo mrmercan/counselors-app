@@ -32,13 +32,45 @@ struct ToolsListView: View {
         HSplitView {
             // Left pane
             VStack(spacing: 0) {
-                // Segmented picker
-                Picker("", selection: $selectedTab) {
+                // Tab picker
+                HStack(spacing: 0) {
                     ForEach(ToolsTab.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
+                        let isSelected = selectedTab == tab
+                        Button {
+                            selectedTab = tab
+                        } label: {
+                            HStack(spacing: 5) {
+                                tabIcon(tab)
+                                Text(tab.rawValue)
+                                    .font(.subheadline)
+                                    .fontWeight(isSelected ? .medium : .regular)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(
+                                isSelected
+                                    ? (colorScheme == .dark ? Color(red: 0.26, green: 0.24, blue: 0.22) : ThemeColors.surfaceElevated(for: colorScheme))
+                                    : Color.clear
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .stroke(
+                                        isSelected
+                                            ? ThemeColors.border(for: colorScheme)
+                                            : Color.clear,
+                                        lineWidth: 0.5
+                                    )
+                            )
+                            .shadow(color: isSelected ? .black.opacity(0.06) : .clear, radius: 2, y: 1)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(isSelected ? .primary : .secondary)
                     }
                 }
-                .pickerStyle(.segmented)
+                .padding(3)
+                .background(colorScheme == .dark ? Color(red: 0.18, green: 0.17, blue: 0.15) : Color(red: 0.91, green: 0.90, blue: 0.88))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .padding(.horizontal, 10)
                 .padding(.top, 8)
                 .padding(.bottom, 4)
@@ -537,6 +569,16 @@ struct ToolsListView: View {
             newToolIDs.append(tool.id)
         }
         viewModel.updateGroup(group.name, toolIDs: newToolIDs)
+    }
+
+    @ViewBuilder
+    private func tabIcon(_ tab: ToolsTab) -> some View {
+        switch tab {
+        case .agents:
+            LucideIcon.cpu(size: 14)
+        case .groups:
+            LucideIcon.group(size: 14)
+        }
     }
 
     private func detailRow(label: String, value: String) -> some View {
