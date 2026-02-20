@@ -87,8 +87,9 @@ struct DashboardView: View {
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                LucideIcon.users(size: 36)
-                    .foregroundStyle(.tint)
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Counselors")
                         .font(.largeTitle)

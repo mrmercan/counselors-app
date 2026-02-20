@@ -24,6 +24,12 @@ agents/
 *.svg
 *.png
 !CounselorsApp/Resources/*.png
+!CounselorsApp/Assets.xcassets/**/*.png
+
+# DMG build artifacts
+*.dmg
+.dmg-staging/
+icon.iconset/
 
 # Plan files
 PLAN.md
