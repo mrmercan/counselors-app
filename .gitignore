@@ -1,0 +1,29 @@
+# Swift / SPM
+.build/
+.swiftpm/
+Package.resolved
+*.xcodeproj
+xcuserdata/
+DerivedData/
+
+# App bundle (built artifact)
+*.app
+
+# macOS
+.DS_Store
+*.swp
+*~
+
+# Claude
+.claude/
+
+# Local agent outputs
+agents/
+
+# Temp files from logo conversion
+*.svg
+*.png
+!CounselorsApp/Resources/*.png
+
+# Plan files
+PLAN.md
