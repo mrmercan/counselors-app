@@ -2,6 +2,8 @@ import SwiftUI
 
 @MainActor
 final class RunViewModel: ObservableObject {
+    static let shared = RunViewModel()
+
     @Published var configuration = RunConfiguration()
     @Published var isRunning = false
     @Published var progress: String = ""
@@ -14,6 +16,7 @@ final class RunViewModel: ObservableObject {
     @Published var elapsedTime: TimeInterval = 0
     @Published var isSynthesizing = false
     @Published var synthesisProgress: String = ""
+    @Published var showSynthesisWarning = false
 
     private let service = CounselorsService()
     private var timer: Timer?
@@ -34,6 +37,25 @@ final class RunViewModel: ObservableObject {
             errorMessage = "Please select at least one agent."
             return
         }
+
+        // Check if synthesis agent is configured
+        let settings = AppSettings.shared
+        let hasSynthesis: Bool
+        if let override = configuration.synthesisAgentID {
+            hasSynthesis = !override.isEmpty
+        } else {
+            hasSynthesis = !settings.defaultSynthesisAgent.isEmpty
+        }
+        if !hasSynthesis {
+            showSynthesisWarning = true
+            return
+        }
+        showSynthesisWarning = false
+
+        // Clear previous results
+        result = nil
+        isSynthesizing = false
+        synthesisProgress = ""
 
         isRunning = true
         errorMessage = nil
@@ -94,7 +116,7 @@ final class RunViewModel: ObservableObject {
         progress = "Cancelled"
     }
 
-    func resetRun() {
+    func clearRun() {
         result = nil
         stdoutBuffer = ""
         stderrBuffer = ""
@@ -103,6 +125,9 @@ final class RunViewModel: ObservableObject {
         elapsedTime = 0
         isSynthesizing = false
         synthesisProgress = ""
+        showSynthesisWarning = false
+        configuration.prompt = ""
+        configuration.promptFilePath = nil
     }
 
     @Published var activeGroupID: String? = nil

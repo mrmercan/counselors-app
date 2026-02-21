@@ -86,11 +86,12 @@ final class OnboardingViewModel: ObservableObject {
             let stdoutPipe = Pipe()
             let stderrPipe = Pipe()
 
-            process.executableURL = URL(fileURLWithPath: binary)
-            process.arguments = arguments
+            let env = service.fullEnvironment()
+            let envArgs = env.map { "\($0.key)=\($0.value)" }
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["-i"] + envArgs + [binary] + arguments
             process.standardOutput = stdoutPipe
             process.standardError = stderrPipe
-            process.environment = service.fullEnvironment()
 
             stdoutPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
                 let data = handle.availableData

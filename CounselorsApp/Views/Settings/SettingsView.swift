@@ -149,6 +149,112 @@ struct SettingsView: View {
                     }
                 }
 
+                // CLI Version
+                settingsGroup("CLI Version") {
+                    settingsRow(
+                        title: "Installed",
+                        description: "Currently installed counselors CLI version"
+                    ) {
+                        HStack(spacing: 8) {
+                            if viewModel.isCheckingVersion {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else if !viewModel.installedVersion.isEmpty {
+                                Text("v\(viewModel.installedVersion)")
+                                    .font(.system(.body, design: .monospaced))
+                                    .foregroundStyle(.primary)
+                            } else {
+                                Text("—")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+
+                    if !viewModel.latestVersion.isEmpty {
+                        settingsDivider
+
+                        settingsRow(
+                            title: "Latest",
+                            description: viewModel.hasUpdate ? "A newer version is available" : "You're up to date"
+                        ) {
+                            HStack(spacing: 8) {
+                                Text("v\(viewModel.latestVersion)")
+                                    .font(.system(.body, design: .monospaced))
+                                    .foregroundStyle(viewModel.hasUpdate ? .orange : .green)
+
+                                if viewModel.hasUpdate {
+                                    Button {
+                                        Task { await viewModel.upgrade() }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            LucideIcon.download(size: 13)
+                                            Text(viewModel.isUpgrading ? "Upgrading..." : "Update")
+                                        }
+                                    }
+                                    .buttonStyle(AppButtonStyle())
+                                    .disabled(viewModel.isUpgrading)
+                                }
+                            }
+                        }
+                    }
+
+                    if !viewModel.upgradeOutput.isEmpty {
+                        settingsDivider
+
+                        RawOutputView(text: viewModel.upgradeOutput)
+                            .frame(maxHeight: 200)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 12)
+                    }
+                }
+
+                // App Update
+                settingsGroup("App") {
+                    settingsRow(
+                        title: "Version",
+                        description: "Counselors App"
+                    ) {
+                        HStack(spacing: 8) {
+                            Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")")
+                                .font(.system(.body, design: .monospaced))
+
+                            if viewModel.isCheckingAppUpdate {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else if let latest = viewModel.latestAppVersion {
+                                let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+                                if current != latest {
+                                    Text("v\(latest) available")
+                                        .font(.caption)
+                                        .foregroundStyle(.orange)
+                                    Button {
+                                        if let url = viewModel.latestAppDownloadURL {
+                                            NSWorkspace.shared.open(url)
+                                        }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            LucideIcon.download(size: 13)
+                                            Text("Download")
+                                        }
+                                    }
+                                    .buttonStyle(AppButtonStyle())
+                                } else {
+                                    Text("Up to date")
+                                        .font(.caption)
+                                        .foregroundStyle(.green)
+                                }
+                            } else {
+                                Button {
+                                    Task { await viewModel.checkAppUpdate() }
+                                } label: {
+                                    Text("Check for Updates")
+                                }
+                                .buttonStyle(AppButtonStyle())
+                            }
+                        }
+                    }
+                }
+
                 // Diagnostics
                 settingsGroup("Diagnostics") {
                     settingsRow(
@@ -183,7 +289,10 @@ struct SettingsView: View {
             .padding(.horizontal, 28)
         }
         .background(pageBackground)
-        .onAppear { viewModel.loadConfig() }
+        .onAppear {
+            viewModel.loadConfig()
+            Task { await viewModel.checkVersion() }
+        }
     }
 
     // MARK: - Theme Picker

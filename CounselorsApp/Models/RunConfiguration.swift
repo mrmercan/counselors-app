@@ -22,12 +22,11 @@ struct RunConfiguration: Sendable {
             args.append(prompt)
         }
 
-        if !selectedToolIDs.isEmpty {
-            args += ["-t", selectedToolIDs.sorted().joined(separator: ",")]
-        }
-
         if let group = selectedGroupID {
+            // Group already defines which agents to run, don't also pass -t
             args += ["-g", group]
+        } else if !selectedToolIDs.isEmpty {
+            args += ["-t", selectedToolIDs.sorted().joined(separator: ",")]
         }
 
         if useGitDiff {

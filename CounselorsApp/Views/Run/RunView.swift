@@ -2,7 +2,7 @@ import SwiftUI
 import LucideIcons
 
 struct RunView: View {
-    @StateObject private var viewModel = RunViewModel()
+    @ObservedObject private var viewModel = RunViewModel.shared
     @EnvironmentObject var settings: AppSettings
     @Environment(\.colorScheme) var colorScheme
 
@@ -426,6 +426,25 @@ struct RunView: View {
 
     private var runButton: some View {
         VStack(spacing: 8) {
+            if viewModel.showSynthesisWarning {
+                HStack(spacing: 6) {
+                    LucideIcon.alertTriangle(size: 13)
+                    Text("No synthesis agent selected. Set one in Settings to get a unified report.")
+                        .font(.caption)
+                    Spacer(minLength: 0)
+                    Button("Settings") {
+                        NavigationState.shared.selectedItem = .settings
+                    }
+                    .font(.caption)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                }
+                .foregroundStyle(.orange)
+                .padding(8)
+                .background(Color.orange.opacity(0.1))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+
             if let error = viewModel.errorMessage {
                 Text(error)
                     .font(.caption)
@@ -453,14 +472,18 @@ struct RunView: View {
                     .buttonStyle(AppButtonStyle(fullWidth: true))
                     .keyboardShortcut("r", modifiers: .command)
 
-                    if viewModel.result != nil {
+                    if viewModel.result != nil || !viewModel.stdoutBuffer.isEmpty {
                         Button {
-                            viewModel.resetRun()
+                            viewModel.clearRun()
                         } label: {
-                            LucideIcon.undo(size: 14)
+                            HStack(spacing: 4) {
+                                LucideIcon.circleX(size: 13)
+                                Text("Clear")
+                                    .font(.subheadline)
+                            }
                         }
                         .buttonStyle(AppIconButtonStyle())
-                        .help("Reset")
+                        .help("Clear results and prompt")
                     }
                 }
             }

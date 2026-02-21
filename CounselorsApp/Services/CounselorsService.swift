@@ -117,6 +117,35 @@ final class CounselorsService: ObservableObject {
         try await execute(["cleanup"])
     }
 
+    func getInstalledVersion() async throws -> String {
+        let output = try await execute(["--version"])
+        return output.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func getLatestVersion() async throws -> String {
+        return try await withCheckedThrowingContinuation { continuation in
+            let process = Process()
+            let pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["-i", "PATH=\(self.fullEnvironment()["PATH"] ?? "/usr/bin")", "npm", "view", "counselors", "version"]
+            process.standardOutput = pipe
+            process.standardError = pipe
+            do {
+                try process.run()
+                process.waitUntilExit()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                let output = String(data: data, encoding: .utf8) ?? ""
+                continuation.resume(returning: output.trimmingCharacters(in: .whitespacesAndNewlines))
+            } catch {
+                continuation.resume(throwing: error)
+            }
+        }
+    }
+
+    func upgrade() async throws -> String {
+        try await execute(["upgrade"])
+    }
+
     // MARK: - Run
 
     func run(configuration: RunConfiguration) async throws -> AsyncStream<RunEvent> {
@@ -193,11 +222,13 @@ final class CounselorsService: ObservableObject {
             let stdoutPipe = Pipe()
             let stderrPipe = Pipe()
 
-            process.executableURL = URL(fileURLWithPath: binary)
-            process.arguments = arguments
+            let env = self.fullEnvironment()
+            let envArgs = env.map { "\($0.key)=\($0.value)" }
+            // Use /usr/bin/env -i to launch with a completely clean environment
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["-i"] + envArgs + [binary] + arguments
             process.standardOutput = stdoutPipe
             process.standardError = stderrPipe
-            process.environment = self.fullEnvironment()
             process.currentDirectoryURL = URL(
                 fileURLWithPath: self.settings.resolvedWorkingDirectory
             )
@@ -248,19 +279,17 @@ final class CounselorsService: ObservableObject {
     }
 
     func findNpm() -> String? {
+        let home = NSHomeDirectory()
         let paths = [
             "/opt/homebrew/bin/npm",
             "/usr/local/bin/npm",
-            "\(NSHomeDirectory())/.local/bin/npm",
+            "\(home)/.local/bin/npm",
+            "\(home)/.nvm/current/bin/npm",
+            "\(home)/Library/Application Support/Herd/config/nvm/versions/node/v22.21.1/bin/npm",
             "/usr/bin/npm"
         ]
         for p in paths {
             if FileManager.default.isExecutableFile(atPath: p) { return p }
-        }
-        let whichResult = try? shellOutput("/usr/bin/which", ["npm"])
-        if let path = whichResult?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !path.isEmpty, FileManager.default.isExecutableFile(atPath: path) {
-            return path
         }
         return nil
     }
@@ -282,11 +311,13 @@ final class CounselorsService: ObservableObject {
             return custom
         }
 
+        let home = NSHomeDirectory()
         let possiblePaths = [
             "/opt/homebrew/bin/counselors",
             "/usr/local/bin/counselors",
-            "\(NSHomeDirectory())/.local/bin/counselors",
-            "\(NSHomeDirectory())/Library/Application Support/Herd/config/nvm/versions/node/v22.21.1/bin/counselors"
+            "\(home)/.local/bin/counselors",
+            "\(home)/.nvm/current/bin/counselors",
+            "\(home)/Library/Application Support/Herd/config/nvm/versions/node/v22.21.1/bin/counselors"
         ]
 
         for path in possiblePaths {
@@ -295,70 +326,62 @@ final class CounselorsService: ObservableObject {
             }
         }
 
-        // Try which
-        let whichResult = try? shellOutput("/usr/bin/which", ["counselors"])
-        if let path = whichResult?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !path.isEmpty, FileManager.default.isExecutableFile(atPath: path) {
-            return path
-        }
-
         return custom
-    }
-
-    private func shellOutput(_ binary: String, _ args: [String]) throws -> String {
-        let process = Process()
-        let pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: binary)
-        process.arguments = args
-        process.standardOutput = pipe
-        process.standardError = pipe
-        process.environment = fullEnvironment()
-        try process.run()
-        process.waitUntilExit()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8) ?? ""
     }
 
     func fullEnvironment() -> [String: String] {
         let inherited = ProcessInfo.processInfo.environment
-        // Build a clean environment with only what CLI tools need.
-        // Passing the full inherited environment can trigger macOS TCC
-        // permission prompts (Photos, Music, Contacts, etc.) when
-        // subprocess tools read shell profiles or scan directories.
+        // Build a minimal environment with only what CLI tools need.
+        // Passing the full inherited environment or reading shell profiles
+        // can trigger macOS TCC permission prompts (Photos, Music, Documents).
         var env: [String: String] = [:]
 
         // Essentials
         env["HOME"] = inherited["HOME"] ?? NSHomeDirectory()
         env["USER"] = inherited["USER"] ?? NSUserName()
-        env["SHELL"] = inherited["SHELL"] ?? "/bin/zsh"
+        env["SHELL"] = "/bin/zsh"
         env["LANG"] = inherited["LANG"] ?? "en_US.UTF-8"
-        env["TERM"] = inherited["TERM"] ?? "xterm-256color"
+        env["TERM"] = "xterm-256color"
         env["TMPDIR"] = inherited["TMPDIR"] ?? NSTemporaryDirectory()
+
+        // Prevent shell profile sourcing which can trigger TCC prompts
+        env["ZDOTDIR"] = "/var/empty"
+        env["BASH_ENV"] = ""
+        env["ENV"] = ""
+
+        // Clear Apple's bundle identifier to prevent TCC from attributing
+        // subprocess access to CounselorsApp
+        env["__CFBundleIdentifier"] = ""
 
         // Config paths
         if let xdg = inherited["XDG_CONFIG_HOME"] { env["XDG_CONFIG_HOME"] = xdg }
         if let xdgData = inherited["XDG_DATA_HOME"] { env["XDG_DATA_HOME"] = xdgData }
 
-        // API keys that CLI tools need
+        // API keys and cloud config that CLI tools need
         let apiKeys = [
             "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY",
-            "GEMINI_API_KEY", "GOOGLE_GEMINI_API_KEY"
+            "GEMINI_API_KEY", "GOOGLE_GEMINI_API_KEY",
+            "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION"
         ]
         for key in apiKeys {
             if let val = inherited[key] { env[key] = val }
         }
 
-        // PATH with common binary locations
-        let extraPaths = [
+        // PATH — use only known safe paths, do NOT inherit the full PATH
+        // which may contain entries that trigger macOS TCC permission prompts.
+        let home = env["HOME"]!
+        let cleanPaths = [
             "/opt/homebrew/bin",
             "/usr/local/bin",
-            "\(env["HOME"]!)/.local/bin",
+            "\(home)/.local/bin",
+            "\(home)/.nvm/current/bin",
+            "\(home)/Library/Application Support/Herd/config/nvm/versions/node/v22.21.1/bin",
             "/usr/bin",
-            "/bin"
+            "/bin",
+            "/usr/sbin",
+            "/sbin"
         ]
-        let currentPath = inherited["PATH"] ?? "/usr/bin:/bin"
-        let newPath = (extraPaths + [currentPath]).joined(separator: ":")
-        env["PATH"] = newPath
+        env["PATH"] = cleanPaths.joined(separator: ":")
 
         return env
     }
@@ -369,11 +392,14 @@ final class CounselorsService: ObservableObject {
             let pipe = Pipe()
 
             let binary = findBinary()
-            process.executableURL = URL(fileURLWithPath: binary)
-            process.arguments = arguments
+            let env = fullEnvironment()
+            let envArgs = env.map { "\($0.key)=\($0.value)" }
+            // Use /usr/bin/env -i to launch with a completely clean environment,
+            // breaking TCC attribution from the parent app bundle
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["-i"] + envArgs + [binary] + arguments
             process.standardOutput = pipe
             process.standardError = pipe
-            process.environment = fullEnvironment()
             process.currentDirectoryURL = URL(fileURLWithPath: settings.resolvedWorkingDirectory)
 
             do {
@@ -401,11 +427,13 @@ final class CounselorsService: ObservableObject {
             let stderrPipe = Pipe()
 
             let binary = findBinary()
-            process.executableURL = URL(fileURLWithPath: binary)
-            process.arguments = arguments
+            let env = self.fullEnvironment()
+            let envArgs = env.map { "\($0.key)=\($0.value)" }
+            // Use /usr/bin/env -i to launch with a completely clean environment
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["-i"] + envArgs + [binary] + arguments
             process.standardOutput = stdoutPipe
             process.standardError = stderrPipe
-            process.environment = fullEnvironment()
             process.currentDirectoryURL = URL(fileURLWithPath: self.settings.resolvedWorkingDirectory)
 
             stdoutPipe.fileHandleForReading.readabilityHandler = { handle in

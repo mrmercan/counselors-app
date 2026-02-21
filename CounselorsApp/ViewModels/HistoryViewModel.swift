@@ -124,7 +124,7 @@ final class HistoryViewModel: ObservableObject {
                 }
             }
 
-            runs = results
+            runs = results.sorted { $0.timestamp > $1.timestamp }
         } catch {
             errorMessage = error.localizedDescription
         }
