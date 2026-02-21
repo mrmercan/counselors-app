@@ -32,7 +32,7 @@ Open the DMG and drag **Counselors** to your Applications folder.
 
 > **Note:** Since the app is not signed with an Apple Developer certificate, macOS may show a "damaged" warning. To fix this, run after dragging to Applications:
 > ```bash
-> xattr -cr /Applications/CounselorsApp.app
+> sudo xattr -cr /Applications/CounselorsApp.app
 > ```
 > Then open the app normally.
 
