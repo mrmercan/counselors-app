@@ -12,6 +12,8 @@ Fan out prompts to multiple AI agents in parallel and compare their outputs side
 - **Run history** — Browse past runs with full output and synthesis reports
 - **Agent management** — Discover, test, rename, and remove agents from the GUI
 - **Dark mode** — Warm earth-tone theme with full light/dark support
+- **CLI updates** — Check and upgrade the Counselors CLI from Settings
+- **App updates** — Check for new app releases from Settings
 - **Onboarding** — Automatic Counselors CLI installation for new users
 
 ## Requirements
@@ -24,7 +26,7 @@ Fan out prompts to multiple AI agents in parallel and compare their outputs side
 
 ### Download
 
-[**Download Counselors-v1.0.0.dmg**](https://github.com/mrmercan/counselors-app/releases/latest/download/Counselors-v1.0.0.dmg)
+[**Download Latest DMG**](https://github.com/mrmercan/counselors-app/releases/latest)
 
 Open the DMG and drag **Counselors** to your Applications folder.
 
@@ -62,32 +64,9 @@ If the Counselors CLI is not installed, the app will guide you through the setup
 4. **Tools** — Manage agents and create/edit groups
 5. **Settings** — Configure defaults (timeout, parallelism, synthesis agent, paths)
 
-## Project Structure
+## Built With
 
-```
-CounselorsApp/
-├── CounselorsApp.swift       # App entry point
-├── Views/                    # SwiftUI views
-│   ├── ContentView.swift     # Main layout with sidebar
-│   ├── Dashboard/            # Dashboard overview
-│   ├── Run/                  # New run & results
-│   ├── Tools/                # Agent & group management
-│   ├── Settings/             # App settings
-│   ├── OnboardingView.swift  # First-launch setup
-│   └── AboutView.swift       # About window
-├── ViewModels/               # View models
-├── Models/                   # Data models
-├── Services/                 # CLI service & config
-├── Components/               # Reusable UI components
-└── Extensions/               # Theme colors & utilities
-```
-
-## Tech Stack
-
-- Swift 6 + SwiftUI
-- Swift Package Manager (no Xcode project)
-- [LucideIcons](https://github.com/JakubMazur/lucide-icons-swift) for iconography
-- Targets macOS 15.0+
+Swift 6, SwiftUI, Swift Package Manager — no Xcode project required.
 
 ## Credits
 
